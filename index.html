@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; font-family: "Segoe UI", sans-serif; user-select: none; color: #fff; }
+  #wrap { display: flex; justify-content: center; padding-top: 6px; }
+  #island {
+    position: relative; background: #000; overflow: hidden;
+    width: 120px; height: 32px; border-radius: 16px;
+    transition: width .5s cubic-bezier(.34,1.35,.5,1), height .5s cubic-bezier(.34,1.35,.5,1), border-radius .5s cubic-bezier(.34,1.35,.5,1);
+    box-shadow: 0 4px 18px rgba(0,0,0,.35);
+  }
+  #island.idle     { width: 120px; height: 32px;  border-radius: 16px; }
+  #island.compact  { width: 300px; height: 34px;  border-radius: 17px; }
+  #island.toast    { width: 340px; height: 66px;  border-radius: 33px; }
+  #island.info     { width: 320px; height: 84px;  border-radius: 30px; }
+  #island.expanded { width: 400px; height: 168px; border-radius: 34px; }
+
+  .view { position: absolute; top: 0; left: 50%; transform: translateX(-50%); box-sizing: border-box;
+          opacity: 0; pointer-events: none; transition: opacity .15s; }
+  #island.idle .v-idle, #island.compact .v-compact, #island.toast .v-toast, #island.info .v-info, #island.expanded .v-full {
+    opacity: 1; pointer-events: auto; transition: opacity .3s .12s;
+  }
+
+  /* kapak / ses çubukları */
+  .art { display: none; width: 22px; height: 22px; border-radius: 6px; object-fit: cover; flex: none; }
+  body.hasart .art { display: block; }
+  body.hasart .bars { display: none; }
+  .paused .art { opacity: .5; }
+  .bars { display: flex; align-items: flex-end; gap: 2px; height: 16px; flex: none; }
+  .bars i { width: 3px; height: 4px; background: #1ed760; border-radius: 2px; }
+  .playing .bars i { animation: bar .8s ease-in-out infinite; }
+  .bars i:nth-child(2) { animation-delay: .15s; } .bars i:nth-child(3) { animation-delay: .3s; } .bars i:nth-child(4) { animation-delay: .45s; }
+  .paused .bars i { background: #777; animation: none; }
+  @keyframes bar { 0%,100% { height: 4px } 50% { height: 16px } }
+
+  /* idle */
+  .v-idle { width: 120px; height: 32px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; letter-spacing: .5px; }
+
+  /* compact */
+  .v-compact { width: 300px; height: 34px; padding: 0 14px; display: flex; align-items: center; gap: 10px; }
+  .ctitle { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cclock { font-size: 12.5px; font-weight: 600; color: #cfcfcf; }
+
+  /* toast (şarkı değişince) */
+  .v-toast { width: 340px; height: 66px; padding: 0 22px; display: flex; align-items: center; gap: 12px; }
+  .v-toast .art { width: 42px; height: 42px; border-radius: 10px; }
+  .v-toast .bars { height: 26px; } .v-toast .bars i { width: 4px; }
+
+  /* info (müzik yokken hover) */
+  .v-info { width: 320px; height: 84px; padding: 0 28px; display: flex; align-items: center; justify-content: space-between; }
+  .big { font-size: 30px; font-weight: 600; line-height: 1; }
+  .sub { font-size: 12px; color: #9a9a9a; margin-top: 6px; }
+  .wxbig { text-align: right; }
+  .wxbig .e { font-size: 26px; line-height: 1; }
+  .wxbig .t { font-size: 13px; font-weight: 600; margin-top: 4px; }
+  .wxbig .d { font-size: 11px; color: #9a9a9a; }
+
+  /* full */
+  .v-full { width: 400px; height: 168px; padding: 14px 26px 0; }
+  .hdr { display: flex; align-items: center; font-size: 12px; color: #b5b5b5; height: 16px; }
+  .hdr .grow { flex: 1; }
+  .hdr b { color: #fff; font-weight: 600; margin-left: 6px; }
+  .np { display: flex; align-items: center; gap: 12px; margin-top: 8px; height: 46px; }
+  .np .art { width: 46px; height: 46px; border-radius: 10px; }
+  .np .bars { height: 26px; } .np .bars i { width: 4px; }
+  .text { min-width: 0; flex: 1; }
+  .ttl { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .art2 { font-size: 12px; color: #9a9a9a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .prog { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 10.5px; color: #9a9a9a; font-variant-numeric: tabular-nums; }
+  .hit { flex: 1; padding: 8px 0; cursor: pointer; }
+  .track { height: 4px; background: #333; border-radius: 2px; overflow: hidden; }
+  .hit:hover .track { height: 6px; margin: -1px 0; }
+  .hit.noseek { cursor: default; }
+  .hit.noseek:hover .track { height: 4px; margin: 0; }
+  #fill { height: 100%; width: 0%; background: #fff; border-radius: 2px; transition: width .5s linear; }
+  .ctrl { display: flex; justify-content: center; align-items: center; gap: 26px; margin-top: 0; }
+  .ctrl button { background: none; border: none; padding: 6px; border-radius: 50%; cursor: pointer; color: #fff; display: flex; transition: background .15s, transform .1s; }
+  .ctrl button:hover { background: #2a2a2a; }
+  .ctrl button:active { transform: scale(.9); }
+  .ctrl svg { width: 22px; height: 22px; fill: currentColor; }
+  #pp svg { width: 26px; height: 26px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="island" class="idle">
+
+    <div class="view v-idle"><span class="clk">--:--</span></div>
+
+    <div class="view v-compact mv">
+      <div class="bars"><i></i><i></i><i></i><i></i></div>
+      <img class="art">
+      <div class="ctitle titleTxt"></div>
+      <div class="cclock clk"></div>
+    </div>
+
+    <div class="view v-toast mv">
+      <div class="bars"><i></i><i></i><i></i><i></i></div>
+      <img class="art">
+      <div class="text"><div class="ttl titleTxt"></div><div class="art2 artistTxt"></div></div>
+    </div>
+
+    <div class="view v-info">
+      <div><div class="big clk"></div><div class="sub dateTxt"></div></div>
+      <div class="wxbig"><div class="e wxE">⛅</div><div class="t wxT">--°</div><div class="d wxD"></div></div>
+    </div>
+
+    <div class="view v-full mv">
+      <div class="hdr"><span class="dateTxt"></span><b class="clk"></b><span class="grow"></span><span><span class="wxE">⛅</span> <b class="wxT">--°</b></span></div>
+      <div class="np">
+        <div class="bars"><i></i><i></i><i></i><i></i></div>
+        <img class="art">
+        <div class="text"><div class="ttl titleTxt"></div><div class="art2 artistTxt"></div></div>
+      </div>
+      <div class="prog"><span id="tcur">0:00</span><div class="hit" id="hit"><div class="track"><div id="fill"></div></div></div><span id="tdur">0:00</span></div>
+      <div class="ctrl">
+        <button data-c="prev" title="Önceki"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12 18 18V6z"/></svg></button>
+        <button data-c="toggle" id="pp" title="Oynat / Duraklat"></button>
+        <button data-c="next" title="Sonraki"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  // ---- AYAR: hava durumu şehri ----
+  // 'auto' = konumu IP adresinden bulur. İstersen 'Bursa' gibi bir şehir adı yaz.
+  const CITY = 'auto';
+  // ---------------------------------
+
+  const $ = (s) => document.querySelectorAll(s);
+  const island = document.getElementById('island');
+  const ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+  const ICON_PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
+  const pp = document.getElementById('pp');
+  pp.innerHTML = ICON_PAUSE;
+
+  let hovering = false, hasMedia = false, toast = false, leaveT, toastT;
+  let lastKey = null, curDur = 0, canSeek = true;
+
+  /* ---- saat ve tarih ---- */
+  function tick() {
+    const now = new Date();
+    const t = now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    const d = now.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('.clk').forEach((e) => (e.textContent = t));
+    $('.dateTxt').forEach((e) => (e.textContent = d));
+  }
+  tick(); setInterval(tick, 1000);
+
+  /* ---- hava durumu (Open-Meteo) ---- */
+  const WX = (c) => {
+    if (c === 0) return ['☀️', 'Açık'];
+    if (c <= 2) return ['⛅', 'Parçalı bulutlu'];
+    if (c === 3) return ['☁️', 'Bulutlu'];
+    if (c === 45 || c === 48) return ['🌫️', 'Sisli'];
+    if (c >= 51 && c <= 57) return ['🌦️', 'Çiseleme'];
+    if (c >= 61 && c <= 67) return ['🌧️', 'Yağmurlu'];
+    if (c >= 71 && c <= 77) return ['❄️', 'Karlı'];
+    if (c >= 80 && c <= 82) return ['🌧️', 'Sağanak'];
+    if (c === 85 || c === 86) return ['❄️', 'Kar yağışı'];
+    if (c >= 95) return ['⛈️', 'Fırtına'];
+    return ['🌡️', ''];
+  };
+  let geo = null;
+  async function loadWeather() {
+    try {
+      if (!geo) {
+        if (CITY === 'auto') {
+          try {
+            const ip = await (await fetch('https://get.geojs.io/v1/ip/geo.json')).json();
+            geo = { latitude: parseFloat(ip.latitude), longitude: parseFloat(ip.longitude) };
+          } catch (e) {}
+        }
+        if (!geo || isNaN(geo.latitude)) {
+          geo = null;
+          const g = await (await fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(CITY === 'auto' ? 'Istanbul' : CITY) + '&count=1&language=tr')).json();
+          geo = g.results[0];
+        }
+      }
+      const w = await (await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + geo.latitude + '&longitude=' + geo.longitude + '&current=temperature_2m,weather_code')).json();
+      const [emoji, desc] = WX(w.current.weather_code);
+      const temp = Math.round(w.current.temperature_2m) + '°';
+      $('.wxE').forEach((e) => (e.textContent = emoji));
+      $('.wxT').forEach((e) => (e.textContent = temp));
+      $('.wxD').forEach((e) => (e.textContent = desc));
+      setTimeout(loadWeather, 15 * 60 * 1000);
+    } catch (e) {
+      setTimeout(loadWeather, 60 * 1000);
+    }
+  }
+  loadWeather();
+
+  /* ---- durum ---- */
+  function render() {
+    let s;
+    if (hasMedia) s = hovering ? 'expanded' : (toast ? 'toast' : 'compact');
+    else s = hovering ? 'info' : 'idle';
+    island.className = s;
+  }
+
+  island.addEventListener('mouseenter', () => { clearTimeout(leaveT); hovering = true; window.api.setIgnore(false); render(); });
+  island.addEventListener('mouseleave', () => {
+    leaveT = setTimeout(() => { hovering = false; window.api.setIgnore(true); render(); }, 250);
+  });
+
+  $('.ctrl button').forEach((b) => b.addEventListener('click', () => window.api.cmd(b.dataset.c)));
+
+  /* ---- ileri sarma ---- */
+  const hit = document.getElementById('hit');
+  const fill = document.getElementById('fill');
+  hit.addEventListener('click', (e) => {
+    if (!curDur) return;
+    const r = hit.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    if (canSeek) fill.style.width = ratio * 100 + '%';
+    window.api.cmd('seek ' + Math.floor(ratio * curDur));
+  });
+
+  /* ---- kapak ---- */
+  function setArt(src) {
+    $('.art').forEach((e) => { if (src) e.src = src; else e.removeAttribute('src'); });
+    document.body.classList.toggle('hasart', !!src);
+  }
+
+  /* ---- müzik ---- */
+  const fmt = (ms) => {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  };
+
+  window.api.onMedia((d) => {
+    hasMedia = !!d.title && d.status !== 'None' && d.status !== 'Closed' && d.status !== 'Stopped';
+    const key = hasMedia ? d.title + '|' + d.artist : '|';
+
+    if (key !== lastKey) {
+      const first = lastKey === null;
+      lastKey = key;
+      setArt('');
+      if (hasMedia && !first) {
+        toast = true; clearTimeout(toastT);
+        toastT = setTimeout(() => { toast = false; render(); }, 3000);
+      }
+    }
+    if (d.thumb) setArt('data:' + (d.thumbType || 'image/jpeg') + ';base64,' + d.thumb);
+
+    $('.mv').forEach((el) => {
+      el.classList.toggle('playing', d.status === 'Playing');
+      el.classList.toggle('paused', d.status === 'Paused');
+    });
+    $('.titleTxt').forEach((e) => (e.textContent = d.title || ''));
+    $('.artistTxt').forEach((e) => (e.textContent = d.artist || ''));
+    $('.np .artistTxt').forEach((e) => (e.textContent = d.artist || ''));
+    pp.innerHTML = d.status === 'Playing' ? ICON_PAUSE : ICON_PLAY;
+
+    const dur = d.dur || 0, pos = d.pos || 0;
+    curDur = dur;
+    canSeek = d.seek !== false;
+    hit.classList.toggle('noseek', !canSeek);
+    fill.style.width = dur > 0 ? Math.min(100, (pos / dur) * 100) + '%' : '0%';
+    document.getElementById('tcur').textContent = fmt(pos);
+    document.getElementById('tdur').textContent = dur > 0 ? fmt(dur) : '--:--';
+    render();
+  });
+</script>
+</body>
+</html>

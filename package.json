@@ -1,0 +1,23 @@
+{
+  "name": "dynamic-island-windows",
+  "version": "1.0.0",
+  "description": "Windows icin Dynamic Island",
+  "main": "main.js",
+  "author": "Yusuf",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.yusuf.dynamicisland",
+    "productName": "DynamicIsland",
+    "asar": false,
+    "files": ["main.js", "preload.js", "index.html", "media.ps1", "icon.png", "package.json"],
+    "win": { "target": "portable", "signAndEditExecutable": false },
+    "portable": { "artifactName": "DynamicIsland.exe" }
+  }
+}
