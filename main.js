@@ -5,7 +5,7 @@ const path = require('path');
 const fs = require('fs');
 
 let win, ps, tray;
-let userHidden = false, hiddenByFs = false, lastLog = '';
+let userHidden = false, hiddenByFs = false, lastLog = '', lastFs = null;
 
 function log(d) {
   try {
@@ -67,6 +67,10 @@ function startMedia() {
     try {
       const d = JSON.parse(line);
       if (win) {
+        if (!!d.fs !== lastFs) {
+          lastFs = !!d.fs;
+          try { fs.appendFileSync(path.join(__dirname, 'debug.log'), new Date().toLocaleString('tr-TR') + '  tam ekran=' + lastFs + ' | ' + d.fsInfo + '\n'); } catch {}
+        }
         handleFullscreen(!!d.fs);
         log(d);
         win.webContents.send('media', d);
